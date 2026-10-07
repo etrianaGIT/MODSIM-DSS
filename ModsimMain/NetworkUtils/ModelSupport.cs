@@ -9,6 +9,7 @@ using System.Windows.Forms;
 using Csu.Modsim.ModsimModel;
 using System.Text;
 using System.ComponentModel;
+using System.Runtime.CompilerServices;
 
 namespace Csu.Modsim.NetworkUtils
 {
@@ -780,6 +781,31 @@ namespace Csu.Modsim.NetworkUtils
             Model.FireOnMessageGlobal(message);
         }
 
+        /// <summary>Shows an error message: in a message box on Windows, as a model error message elsewhere.</summary>
+        /// <param name="message">The error message.</param>
+        /// <remarks>System.Windows.Forms is only available on Windows. Elsewhere a method that calls MessageBox fails
+        /// when .NET compiles it at run time, so the message box is shown from ShowMessageBox.</remarks>
+        private static void ShowErrorMessage(string message)
+        {
+            if (Environment.OSVersion.Platform == PlatformID.Win32NT)
+            {
+                ShowMessageBox(message);
+            }
+            else
+            {
+                Model.FireOnErrorGlobal(message);
+            }
+        }
+
+        /// <summary>Shows message in a message box.</summary>
+        /// <remarks>Not inlined, so that MessageBox stays out of its callers' compiled code and they can run
+        /// where System.Windows.Forms can not be loaded.</remarks>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ShowMessageBox(string message)
+        {
+            MessageBox.Show(message);
+        }
+
         private void AddUserDefinedVars()
         {
             if (userDefinedOutVarsLinks != null)
@@ -803,6 +829,32 @@ namespace Csu.Modsim.NetworkUtils
             string m_path = Path.GetDirectoryName(m_Fpath);
             string m_fileName = Path.GetFileNameWithoutExtension(mName);
             return Path.Combine(m_path, m_fileName);// m_path + "\\" + m_fileName;
+        }
+
+        /// <summary>Gets the path of an existing file whose name matches the given name, ignoring case.</summary>
+        /// <param name="fileName">The file path.</param>
+        /// <returns>fileName if that file exists or no file matches; otherwise the path of the matching file.</returns>
+        /// <remarks>File names are case-sensitive on Linux but not on Windows, where most models are built.</remarks>
+        public static string FindFileIgnoreCase(string fileName)
+        {
+            if (File.Exists(fileName))
+            {
+                return fileName;
+            }
+            string m_path = Path.GetDirectoryName(Path.GetFullPath(fileName));
+            if (!Directory.Exists(m_path))
+            {
+                return fileName;
+            }
+            string m_fileName = Path.GetFileName(fileName);
+            foreach (string file in Directory.GetFiles(m_path))
+            {
+                if (string.Equals(Path.GetFileName(file), m_fileName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return file;
+                }
+            }
+            return fileName;
         }
         private void OpenOutputCVSFiles(string fName)
         {
@@ -1156,7 +1208,7 @@ namespace Csu.Modsim.NetworkUtils
             }
             else
             {
-                MessageBox.Show("Link named" + linkName + " not found in the output");
+                ShowErrorMessage("Link named" + linkName + " not found in the output");
                 return -1;
             }
         }
@@ -1574,7 +1626,7 @@ namespace Csu.Modsim.NetworkUtils
                     PopulateTimeSeriedTbls(this, new DoWorkEventArgs(arguments));
                 }
                 catch (Exception ex)
-                { MessageBox.Show(ex.Message); }
+                { ShowErrorMessage(ex.Message); }
             }
         }
 
@@ -1592,6 +1644,7 @@ namespace Csu.Modsim.NetworkUtils
             string outFileName = networkName + ".sqlite";
             if (m_model.timeseriesInfo.dbPath != "")
                 outFileName = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(modelFileName), m_model.timeseriesInfo.dbPath));
+            outFileName = FindFileIgnoreCase(outFileName);
 
             m_model.FireOnMessage("  Using file: "+ outFileName +".");
             using (m_DB = new SQLiteHelper(outFileName))
@@ -1737,7 +1790,7 @@ namespace Csu.Modsim.NetworkUtils
                     }
                 }
                 catch (Exception ex)
-                { MessageBox.Show(ex.Message); }
+                { ShowErrorMessage(ex.Message); }
             }
         }
 
@@ -1801,7 +1854,7 @@ namespace Csu.Modsim.NetworkUtils
                     }
                 }
                 catch (Exception ex)
-                { MessageBox.Show(ex.Message); }
+                { ShowErrorMessage(ex.Message); }
             }
         }
 

@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Builds ModsimMain\XYFile\XYFile.csproj on Linux (.NET SDK), same sources and assembly name. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <AssemblyName>XYFile</AssemblyName>
+    <RootNamespace>Csu.Modsim.ModsimIO</RootNamespace>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <LangVersion>7.3</LangVersion>
+    <Nullable>disable</Nullable>
+    <DefineConstants>TRACE</DefineConstants>
+    <NoWarn>$(NoWarn);CS0162;CS0168;CS0219;CS0414;CS0649;CS0169;CS0618;CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Xml" />
+    <ProjectReference Include="..\libsim\libsim.csproj" />
+    <ProjectReference Include="..\NetworkUtils\NetworkUtils.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\ModsimMain\XYFile\Properties\AssemblyInfo.cs" />
+    <Compile Include="..\..\ModsimMain\XYFile\FileUtility.cs" />
+    <Compile Include="..\..\ModsimMain\XYFile\HydroReader.cs" />
+    <Compile Include="..\..\ModsimMain\XYFile\HydroWriter.cs" />
+    <Compile Include="..\..\ModsimMain\XYFile\LagInfo.cs" />
+    <Compile Include="..\..\ModsimMain\XYFile\LegacyTimeStep.cs" />
+    <Compile Include="..\..\ModsimMain\XYFile\LinkReader.cs" />
+    <Compile Include="..\..\ModsimMain\XYFile\LinkWriter.cs" />
+    <Compile Include="..\..\ModsimMain\XYFile\ModelReader.cs" />
+    <Compile Include="..\..\ModsimMain\XYFile\ModelWriter.cs" />
+    <Compile Include="..\..\ModsimMain\XYFile\NodeReader.cs" />
+    <Compile Include="..\..\ModsimMain\XYFile\NodeWriter.cs" />
+    <Compile Include="..\..\ModsimMain\XYFile\PerfTimer.cs" />
+    <Compile Include="..\..\ModsimMain\XYFile\TextFile.cs" />
+    <Compile Include="..\..\ModsimMain\XYFile\Ver7Upgrade.cs" />
+    <Compile Include="..\..\ModsimMain\XYFile\Ver8Upgrade.cs" />
+    <Compile Include="..\..\ModsimMain\XYFile\Ver8_4Upgrade.cs" />
+    <Compile Include="..\..\ModsimMain\XYFile\XYCommands.cs" />
+    <Compile Include="..\..\ModsimMain\XYFile\XYFile.cs" />
+    <Compile Include="..\..\ModsimMain\XYFile\XYFileException.cs" />
+    <Compile Include="..\..\ModsimMain\XYFile\XYFileReader.cs" />
+    <Compile Include="..\..\ModsimMain\XYFile\XYFileWriter.cs" />
+  </ItemGroup>
+</Project>
