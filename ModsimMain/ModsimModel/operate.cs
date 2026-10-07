@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 
 namespace Csu.Modsim.ModsimModel
@@ -18,6 +19,34 @@ namespace Csu.Modsim.ModsimModel
         /// <returns>Returns 1 if an error occured; otherwise, returns 0.</returns>
         /// <remarks>The relax algorithm is solved during Step 31. Modsim.RunSolver preprocesses data for this routine and controls message pumping to clients.</remarks>
         public static int operate(Model mi, Model mi2)
+        {
+            OperateResult result = new OperateResult();
+            IEnumerator<int> steps = OperateSteps(mi, mi2, result);
+            while (steps.MoveNext())
+            {
+            }
+            return result.Value;
+        }
+
+        /// <summary>Holds the return value of OperateSteps once it finishes.</summary>
+        public class OperateResult
+        {
+            /// <summary>1 if an error occured; otherwise 0.</summary>
+            public int Value = 0;
+        }
+
+        /// <summary>operate as an iterator that pauses after each real-time timestep.</summary>
+        /// <param name="mi">The MODSIM model on which to iterate.</param>
+        /// <param name="mi2">A copied MODSIM model used for backrouting</param>
+        /// <param name="result">Receives operate's return value when the iterator finishes.</param>
+        /// <returns>Yields the index of each timestep after it is solved and output.</returns>
+        /// <remarks>Each MoveNext solves one timestep. The caller may change the model's inputs for the next timestep
+        /// (e.g. mnInfo.inflow) between calls. An infeasibility restart (infeasibleRestart > 0) runs the timesteps again
+        /// from the first one, so the yielded index can go back to 0. The timestep's output is in OutputSupportClass.outDS
+        /// until the next MoveNext, also with SQLite output files, which are written when the next MoveNext starts. With
+        /// Access output, the tables are written to the files and emptied before the yield every noTimeStepsInMemory
+        /// timesteps, so after those timesteps the output is not in outDS.</remarks>
+        public static IEnumerator<int> OperateSteps(Model mi, Model mi2, OperateResult result)
         {
             int i;
             int MaxLags = 0;
@@ -128,7 +157,8 @@ namespace Csu.Modsim.ModsimModel
             if (!myMODSIMOutput.outputReady)
             {
                 mi1.FireOnError(string.Format("ERROR [OUTPUT]: Failed initializing output. Run canceled.", iter));
-                return retVal;
+                result.Value = retVal;
+                yield break;
             }
 
             if (mi.backRouting)
@@ -963,13 +993,18 @@ namespace Csu.Modsim.ModsimModel
                     }
                 }
 
+                mi.mInfo.CurrentArrayIndex++;
+
+                yield return timestepindex;
+
+                // Written after the caller had the timestep's output in OutputSupportClass.outDS: writing it to
+                // SQLite clears the output tables.
                 if (OutputControlInfo.SQLiteOutputFiles)
                 {
+                    // 1, not 0: the increment that follows a reset was done above, before the yield.
                     if (myMODSIMOutput.FlushOutputToSQLite(mi1))
-                        mi.mInfo.CurrentArrayIndex = 0;
+                        mi.mInfo.CurrentArrayIndex = 1;
                 }
-
-                mi.mInfo.CurrentArrayIndex++;
 
             } // end of new timestep loop
             // **********TIMESTEPS ENDED*************
@@ -1000,7 +1035,8 @@ namespace Csu.Modsim.ModsimModel
 
             mi.FireOnMessage("Successful completion of program MODSIM.");
             if (!OutputControlInfo.ver8MSDBOutputFiles && !OutputControlInfo.SQLiteOutputFiles) mi.FireOnMessage("No output format is selected. Output not written.");
-            return retVal;
+            result.Value = retVal;
+            yield break;
         L_bye_bye:
             if (realTimeIteration)
             {
@@ -1049,7 +1085,12 @@ namespace Csu.Modsim.ModsimModel
                         mi1.FireOnMessage("\nRestarting solver with added spill links to improve feasibility.\n");
                         if (OutputControlInfo.ver8MSDBOutputFiles) myMODSIMOutput.FlushOutputToCSV(mi1, true);
                         if (OutputControlInfo.SQLiteOutputFiles) myMODSIMOutput.FlushOutputToSQLite(mi1, true);
-                        return GlobalMembersOperate.operate(mi1, mi2);
+                        IEnumerator<int> restart = OperateSteps(mi1, mi2, result);
+                        while (restart.MoveNext())
+                        {
+                            yield return restart.Current;
+                        }
+                        yield break;
                     }
                     else
                     {
@@ -1079,7 +1120,7 @@ namespace Csu.Modsim.ModsimModel
             if (OutputControlInfo.ver8MSDBOutputFiles) myMODSIMOutput.FlushOutputToCSV(mi1, true);
             if (OutputControlInfo.SQLiteOutputFiles) myMODSIMOutput.FlushOutputToSQLite(mi1, true);
 
-            return retVal;
+            result.Value = retVal;
         }
         public static void SetHydTableIndex(Model mi)
         {
