@@ -153,7 +153,17 @@ namespace Csu.Modsim.ModsimModel
                 mi.hydro.Updating += UpdateOutputs;
             }
 
-            (mi1.OutputSupportClass as NetworkUtils.ModelOutputSupport).InitializeForOutput(mi);
+            // Prepare output files only if an output file format is selected. Otherwise the output is kept in memory
+            // (OutputSupportClass.outDS), where a calling program can read it after each timestep.
+            if (OutputControlInfo.SQLiteOutputFiles || OutputControlInfo.ver8MSDBOutputFiles)
+            {
+                (mi1.OutputSupportClass as NetworkUtils.ModelOutputSupport).InitializeForOutput(mi);
+            }
+            else
+            {
+                myMODSIMOutput.UpdateModelInfo(mi);
+                myMODSIMOutput.outputReady = true;
+            }
             if (!myMODSIMOutput.outputReady)
             {
                 mi1.FireOnError(string.Format("ERROR [OUTPUT]: Failed initializing output. Run canceled.", iter));
