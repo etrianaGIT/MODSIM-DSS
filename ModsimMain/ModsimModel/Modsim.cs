@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Threading;
 using System.Globalization;
 
@@ -85,14 +86,62 @@ namespace Csu.Modsim.ModsimModel
         }
         public static int RunSolver(Model mi)
         {
+            ModsimRun run = new ModsimRun(mi);
+            if (run.Status != 0)
+            {
+                return run.Status;
+            }
+            return run.Finish();
+        }
+
+    }
+
+    /// <summary>A MODSIM run that can be solved one timestep at a time.</summary>
+    /// <remarks>
+    /// The constructor prepares the model as Modsim.RunSolver does before solving (unit conversion,
+    /// artificial network, time series arrays). Each call to Step solves and outputs one timestep;
+    /// between calls the caller may change the inputs of the next timestep, such as node inflows in
+    /// mnInfo.inflow[timestep, 0]. Finish solves any remaining timesteps and releases the run's
+    /// resources, as the end of RunSolver does; Finish(false) ends the run after the last timestep
+    /// solved instead. Modsim.RunSolver(mi) is new ModsimRun(mi).Finish().
+    /// An infeasibility restart (infeasibleRestart > 0) solves again from the first timestep, so
+    /// CurrentTimestepIndex can go back to 0.
+    /// The first Step, not the constructor, does the last of the setup: the Init events and the output files.
+    /// With back routing, solving a timestep reads the inputs of later timesteps (as many as the routing lags), so an
+    /// input changed between steps must be set before the first step that reads it.
+    /// MODSIM keeps a run's state in static fields, so only one run may be in progress at a time in a process (or
+    /// .NET AssemblyLoadContext); two runs stepped in turn interfere.
+    /// </remarks>
+    public class ModsimRun
+    {
+        private readonly Model mi;
+        private ModsimTimer runDur;
+        private readonly GlobalMembersOperate.OperateResult result = new GlobalMembersOperate.OperateResult();
+        private IEnumerator<int> steps;
+        private bool isFinished = false;
+        private bool failed = false;
+        private int finishStatus = -1;
+        private int status = 0;
+        private int currentTimestepIndex = -1;
+        /// <summary>Gets 0 if the model was prepared for solving; 1 if preparation failed.</summary>
+        public int Status { get { return status; } }
+        /// <summary>Gets the index of the last timestep solved; -1 before the first.</summary>
+        public int CurrentTimestepIndex { get { return currentTimestepIndex; } }
+        /// <summary>Gets whether no timestep remains to be solved: all are solved, or solving one threw.</summary>
+        public bool IsFinished { get { return isFinished; } }
+
+        /// <summary>Prepare a model to be solved one timestep at a time.</summary>
+        /// <param name="mi">The MODSIM model.</param>
+        public ModsimRun(Model mi)
+        {
+            this.mi = mi;
             Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
             Thread.CurrentThread.CurrentUICulture = CultureInfo.InvariantCulture;
 
-            ModsimTimer runDur = new ModsimTimer();
+            runDur = new ModsimTimer();
             int haveRouting;
-            bool errorRunning = false;
             string msg;
-            mi2 = null;
+            Modsim.mi2 = null;
             mi.FireOnMessage("PROGRAM MODSIM -- RIVER BASIN SIMULATION PACKAGE");
             mi.FireOnMessage("Initializing model structures...");
 
@@ -111,7 +160,8 @@ namespace Csu.Modsim.ModsimModel
             else if ((msg = mi.ConvertAndFill(true)) != "")
             {
                 mi.FireOnError("\nMODSIM cannot solve the network until the data is filled and converted... Exiting.\n" + msg);
-                return 1;
+                status = 1;
+                return;
             }
             mi.FirePostConvertUnits();
 
@@ -135,14 +185,14 @@ namespace Csu.Modsim.ModsimModel
                 Routing.AddRoutingLinksStructure(mi);
                 mi.mInfo = new MinfoStr();
                 //Duplicate the network
-                //GlobalMembersSetnet.DupNetwork(mi, mi2);
-                mi2 = mi.Clone();
-                mi2.name = "Back-Routing Network";
-                mi2.mInfo = new MinfoStr();
-                mi2.fname = NetworkUtils.ModelOutputSupport.BaseNameString(mi.fname) + "BR.xy";
+                //GlobalMembersSetnet.DupNetwork(mi, Modsim.mi2);
+                Modsim.mi2 = mi.Clone();
+                Modsim.mi2.name = "Back-Routing Network";
+                Modsim.mi2.mInfo = new MinfoStr();
+                Modsim.mi2.fname = NetworkUtils.ModelOutputSupport.BaseNameString(mi.fname) + "BR.xy";
                 /* RKL We should allow to script before and after setnet RKL */
-                GlobalMembersSetnet.setnet(mi2);
-                mi2.NetworkIsSetForRuntime = true;
+                GlobalMembersSetnet.setnet(Modsim.mi2);
+                Modsim.mi2.NetworkIsSetForRuntime = true;
             }
             else
             {
@@ -156,7 +206,8 @@ namespace Csu.Modsim.ModsimModel
             if (GlobalMembersSetnet.setnet(mi))
             {
                 GlobalMembersModsim.ModelStatusMsg("Encountered error - exiting...");
-                return 1;
+                status = 1;
+                return;
             }
             mi.NetworkIsSetForRuntime = true;
 
@@ -168,14 +219,14 @@ namespace Csu.Modsim.ModsimModel
                 //TODO: Does back-routing work with muskingum?
                 if (haveRouting != 0 && mi.backRouting)
                 {
-                    GlobalMembersGlover.glover(mi2);
+                    GlobalMembersGlover.glover(Modsim.mi2);
                 }
             }
             /* prepare the network for running through the model. */
             GlobalMembersSetnet.prepnet(mi);
             if (haveRouting != 0 && mi.backRouting)
             {
-                GlobalMembersSetnet.prepnet(mi2);
+                GlobalMembersSetnet.prepnet(Modsim.mi2);
             }
             //if(haveRouting) prepnet(mi3);
 
@@ -219,27 +270,82 @@ namespace Csu.Modsim.ModsimModel
             if (haveRouting != 0 && mi.backRouting)
             {
                 // extend timeseries and initialize the back-routing timeseries.
-                mi2.FireBackRoutPreTimeSeriesLoad(mi);
-                Routing.extendTimeSeries(mi, mi2);
-                mi2.InitBackRoutArraysFromTimeSeries(mi);
-                if (mi2.hydro.IsActive)
+                Modsim.mi2.FireBackRoutPreTimeSeriesLoad(mi);
+                Routing.extendTimeSeries(mi, Modsim.mi2);
+                Modsim.mi2.InitBackRoutArraysFromTimeSeries(mi);
+                if (Modsim.mi2.hydro.IsActive)
                 {
-                    mi2.hydro.extendTimeSeries();
-                    mi2.hydro.InitBackRoutTimeseriesData(mi);
+                    Modsim.mi2.hydro.extendTimeSeries();
+                    Modsim.mi2.hydro.InitBackRoutTimeseriesData(mi);
                 }
-                mi2.FireBackRoutPostTimeSeriesLoad(mi);
+                Modsim.mi2.FireBackRoutPostTimeSeriesLoad(mi);
 
-                if (GlobalMembersOperate.operate(mi, mi2) != 0)
-                {
-                    errorRunning = true;
-                }
+                steps = GlobalMembersOperate.OperateSteps(mi, Modsim.mi2, result);
             }
             else
             {
-                if (GlobalMembersOperate.operate(mi, mi) != 0)
-                {
-                    errorRunning = true;
-                }
+                steps = GlobalMembersOperate.OperateSteps(mi, mi, result);
+            }
+        }
+
+        /// <summary>Solve the next timestep.</summary>
+        /// <returns>True if a timestep was solved; false if all are solved or preparation failed.</returns>
+        /// <remarks>If solving throws, the exception is passed on and the run ends: Finish then releases the run's
+        /// resources and returns 1.</remarks>
+        public bool Step()
+        {
+            if (isFinished || Status != 0)
+            {
+                return false;
+            }
+            bool solved;
+            try
+            {
+                solved = steps.MoveNext();
+            }
+            catch
+            {
+                isFinished = true;
+                failed = true;
+                throw;
+            }
+            if (solved)
+            {
+                currentTimestepIndex = steps.Current;
+                return true;
+            }
+            isFinished = true;
+            return false;
+        }
+
+        /// <summary>Solve any remaining timesteps and release the run's resources.</summary>
+        /// <returns>0 on success; 1 on error, including an exception thrown by Step.</returns>
+        public int Finish()
+        {
+            return Finish(true);
+        }
+
+        /// <summary>End the run and release its resources.</summary>
+        /// <param name="solveRemaining">Whether to solve the remaining timesteps first; if false,
+        /// the run ends after the last timestep solved, as after its last timestep (output flushed,
+        /// end events).</param>
+        /// <returns>0 on success; 1 on error, including an exception thrown by Step.</returns>
+        public int Finish(bool solveRemaining)
+        {
+            if (Status != 0)
+            {
+                return Status;
+            }
+            if (finishStatus >= 0)
+            {
+                return finishStatus;
+            }
+            if (!solveRemaining)
+            {
+                result.StopRequested = true;
+            }
+            while (Step())
+            {
             }
             GlobalMembersArcdump.closeDumpFile();
             GlobalMembersArcdump.closeArcDump();
@@ -247,15 +353,8 @@ namespace Csu.Modsim.ModsimModel
             GlobalMembersOutput.outputFree();
             mi.FireOnMessage(runDur.GetReport("Done"));
             GlobalMembersModsim.ModelStatusMsg("Done");
-            if (errorRunning)
-            {
-                return 1;
-            }
-            else
-            {
-                return 0;
-            }
+            finishStatus = failed || result.Value != 0 ? 1 : 0;
+            return finishStatus;
         }
-
     }
 }
