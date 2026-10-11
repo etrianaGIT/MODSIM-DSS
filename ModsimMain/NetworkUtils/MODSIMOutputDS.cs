@@ -203,6 +203,7 @@ namespace Csu.Modsim.NetworkUtils
             this.NON_STOROutput.Clear();
             this.HydroUnitOutput.Clear();
             this.HydroTargetOutput.Clear();
+            this.LinksMeasured.Clear();
         }
     }
 }
