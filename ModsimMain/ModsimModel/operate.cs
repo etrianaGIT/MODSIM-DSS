@@ -33,6 +33,8 @@ namespace Csu.Modsim.ModsimModel
         {
             /// <summary>1 if an error occured; otherwise 0.</summary>
             public int Value = 0;
+            /// <summary>Set to end the run before its next timestep, as after its last one (output flushed, end events).</summary>
+            public bool StopRequested = false;
         }
 
         /// <summary>operate as an iterator that pauses after each real-time timestep.</summary>
@@ -193,7 +195,7 @@ namespace Csu.Modsim.ModsimModel
             //
             int numTimesteps = mi1.TimeStepManager.noModelTimeSteps;
             int pct = 0;
-            for (int timestepindex = 0; timestepindex < numTimesteps; timestepindex++)
+            for (int timestepindex = 0; timestepindex < numTimesteps && !result.StopRequested; timestepindex++)
             {
                 /* RKL we may need scripting at beginning of time step RKL */
                 mi1.FireOnMessage(currentDate.ToString(TimeManager.DateFormat));

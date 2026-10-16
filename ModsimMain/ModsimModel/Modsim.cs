@@ -102,7 +102,8 @@ namespace Csu.Modsim.ModsimModel
     /// artificial network, time series arrays). Each call to Step solves and outputs one timestep;
     /// between calls the caller may change the inputs of the next timestep, such as node inflows in
     /// mnInfo.inflow[timestep, 0]. Finish solves any remaining timesteps and releases the run's
-    /// resources, as the end of RunSolver does. Modsim.RunSolver(mi) is new ModsimRun(mi).Finish().
+    /// resources, as the end of RunSolver does; Finish(false) ends the run after the last timestep
+    /// solved instead. Modsim.RunSolver(mi) is new ModsimRun(mi).Finish().
     /// An infeasibility restart (infeasibleRestart > 0) solves again from the first timestep, so
     /// CurrentTimestepIndex can go back to 0.
     /// The first Step, not the constructor, does the last of the setup: the Init events and the output files.
@@ -321,6 +322,16 @@ namespace Csu.Modsim.ModsimModel
         /// <returns>0 on success; 1 on error, including an exception thrown by Step.</returns>
         public int Finish()
         {
+            return Finish(true);
+        }
+
+        /// <summary>End the run and release its resources.</summary>
+        /// <param name="solveRemaining">Whether to solve the remaining timesteps first; if false,
+        /// the run ends after the last timestep solved, as after its last timestep (output flushed,
+        /// end events).</param>
+        /// <returns>0 on success; 1 on error, including an exception thrown by Step.</returns>
+        public int Finish(bool solveRemaining)
+        {
             if (Status != 0)
             {
                 return Status;
@@ -328,6 +339,10 @@ namespace Csu.Modsim.ModsimModel
             if (finishStatus >= 0)
             {
                 return finishStatus;
+            }
+            if (!solveRemaining)
+            {
+                result.StopRequested = true;
             }
             while (Step())
             {
