@@ -806,6 +806,30 @@ namespace Csu.Modsim.NetworkUtils
             MessageBox.Show(message);
         }
 
+        /// <summary>Asks a yes/no question in a message box on Windows. Elsewhere there is no one to ask, so it reports an error and throws.</summary>
+        /// <param name="message">The question.</param>
+        /// <param name="caption">The message box caption.</param>
+        /// <param name="errorMessage">The error reported and thrown when the question can not be asked.</param>
+        /// <returns>True if the answer is yes.</returns>
+        /// <remarks>See ShowErrorMessage for why the message box is shown from a separate method.</remarks>
+        private static bool AskYesNo(string message, string caption, string errorMessage)
+        {
+            if (Environment.OSVersion.Platform == PlatformID.Win32NT)
+            {
+                return ShowYesNoMessageBox(message, caption);
+            }
+            Model.FireOnErrorGlobal(errorMessage);
+            throw new Exception(errorMessage);
+        }
+
+        /// <summary>Asks the yes/no question message in a message box; returns true if the answer is yes.</summary>
+        /// <remarks>Not inlined: see ShowMessageBox.</remarks>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool ShowYesNoMessageBox(string message, string caption)
+        {
+            return MessageBox.Show(message, caption, MessageBoxButtons.YesNo) == DialogResult.Yes;
+        }
+
         private void AddUserDefinedVars()
         {
             if (userDefinedOutVarsLinks != null)
@@ -1488,11 +1512,13 @@ namespace Csu.Modsim.NetworkUtils
                     //skip saving logic for the interface run file.
                     if (modelFileName != mi.timeseriesInfo.dbFullPath.Replace(".sqlite", "RUN.xy"))
                     {
-                        if (MessageBox.Show("Do you want to copy the current timeseries database file?" + Environment.NewLine + "if [No] is selected, only the active time series will be saved.", "Saving timeseries database", MessageBoxButtons.YesNo) == DialogResult.Yes)
+                        // The error when a question can not be asked (not on Windows); {0} is the question.
+                        string cantAsk = "Error: saving this network's time series database: MODSIM needs to ask whether to {0}, and it can ask only in a dialog box on Windows. To save here, pass checkTSDBCopy false (the default) to XYFileWriter.Write; only the active scenario's time series are then written.";
+                        if (AskYesNo("Do you want to copy the current timeseries database file?" + Environment.NewLine + "if [No] is selected, only the active time series will be saved.", "Saving timeseries database", string.Format(cantAsk, "copy the whole database file (all scenarios) or save only the active scenario")))
                         {
                             if (File.Exists(outFileName))
                             {
-                                if (MessageBox.Show("Do you want to overwrite the existing file?", "File already exists.", MessageBoxButtons.YesNo) == DialogResult.No)
+                                if (!AskYesNo("Do you want to overwrite the existing file?", "File already exists.", string.Format(cantAsk, "overwrite the existing file " + outFileName)))
                                 {
                                     mi.FireOnError(" Error - writing timeseries to database aborted by the user. File was not saved correctly.");
                                     return;
@@ -1517,6 +1543,7 @@ namespace Csu.Modsim.NetworkUtils
                 }
             }
             
+            outFileName = FindFileIgnoreCase(outFileName);
             bool dbFileExist = File.Exists(outFileName);
             if (m_DB == null || m_DB.dbFile!=outFileName)
             {
@@ -1552,7 +1579,7 @@ namespace Csu.Modsim.NetworkUtils
                     m_DB.Bgworker_UpdateTSTables(this, new DoWorkEventArgs(arguments));
                 }
                 catch (Exception ex)
-                { MessageBox.Show(ex.Message); }
+                { ShowErrorMessage(ex.Message); }
 
                 //foreach (string keyStr in mi.m_TimeSeriesTbls.Keys)
                 //{

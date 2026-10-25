@@ -52,6 +52,13 @@ which is Windows-only; use SQLite output on Linux.
   `MessageBox.Show`, so .NET could not compile them on Linux at run time and
   reading such models failed. They now call `ShowErrorMessage`, which shows
   the message box on Windows and reports a model error elsewhere.
+- Time series written to a database (`TimeseriesToSQLite`, called when
+  saving such a model): it called `MessageBox.Show`, so saving failed
+  ("Could not load file or assembly 'System.Windows.Forms'"). Its error
+  handler now calls `ShowErrorMessage`, and its two yes/no questions (asked
+  only when `XYFileWriter.Write` is called with `checkTSDBCopy`) call
+  `AskYesNo`, which asks in a message box on Windows; elsewhere it reports
+  an error and throws, saying to save without `checkTSDBCopy`.
 - The time series database is found ignoring the case of its file name
   (`FindFileIgnoreCase`), as on Windows. Before, a database named
   `….SQLite` was not found on Linux and the model ran with no time series
@@ -62,4 +69,6 @@ which is Windows-only; use SQLite output on Linux.
   calls `ShowErrorMessage`.
 
 With these, all `ModsimTests/TestNetworks/DBTimeSeries` networks match
-their expected outputs on Linux.
+their expected outputs on Linux, and the 7 that read their time series
+from a database save; each saved copy runs with the same outputs as the
+original.
