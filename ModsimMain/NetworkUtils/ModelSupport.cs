@@ -9,6 +9,7 @@ using System.Windows.Forms;
 using Csu.Modsim.ModsimModel;
 using System.Text;
 using System.ComponentModel;
+using System.Runtime.CompilerServices;
 
 namespace Csu.Modsim.NetworkUtils
 {
@@ -780,6 +781,55 @@ namespace Csu.Modsim.NetworkUtils
             Model.FireOnMessageGlobal(message);
         }
 
+        /// <summary>Shows an error message: in a message box on Windows, as a model error message elsewhere.</summary>
+        /// <param name="message">The error message.</param>
+        /// <remarks>System.Windows.Forms is only available on Windows. Elsewhere a method that calls MessageBox fails
+        /// when .NET compiles it at run time, so the message box is shown from ShowMessageBox.</remarks>
+        private static void ShowErrorMessage(string message)
+        {
+            if (Environment.OSVersion.Platform == PlatformID.Win32NT)
+            {
+                ShowMessageBox(message);
+            }
+            else
+            {
+                Model.FireOnErrorGlobal(message);
+            }
+        }
+
+        /// <summary>Shows message in a message box.</summary>
+        /// <remarks>Not inlined, so that MessageBox stays out of its callers' compiled code and they can run
+        /// where System.Windows.Forms can not be loaded.</remarks>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ShowMessageBox(string message)
+        {
+            MessageBox.Show(message);
+        }
+
+        /// <summary>Asks a yes/no question in a message box on Windows. Elsewhere there is no one to ask, so it reports an error and throws.</summary>
+        /// <param name="message">The question.</param>
+        /// <param name="caption">The message box caption.</param>
+        /// <param name="errorMessage">The error reported and thrown when the question can not be asked.</param>
+        /// <returns>True if the answer is yes.</returns>
+        /// <remarks>See ShowErrorMessage for why the message box is shown from a separate method.</remarks>
+        private static bool AskYesNo(string message, string caption, string errorMessage)
+        {
+            if (Environment.OSVersion.Platform == PlatformID.Win32NT)
+            {
+                return ShowYesNoMessageBox(message, caption);
+            }
+            Model.FireOnErrorGlobal(errorMessage);
+            throw new Exception(errorMessage);
+        }
+
+        /// <summary>Asks the yes/no question message in a message box; returns true if the answer is yes.</summary>
+        /// <remarks>Not inlined: see ShowMessageBox.</remarks>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool ShowYesNoMessageBox(string message, string caption)
+        {
+            return MessageBox.Show(message, caption, MessageBoxButtons.YesNo) == DialogResult.Yes;
+        }
+
         private void AddUserDefinedVars()
         {
             if (userDefinedOutVarsLinks != null)
@@ -803,6 +853,32 @@ namespace Csu.Modsim.NetworkUtils
             string m_path = Path.GetDirectoryName(m_Fpath);
             string m_fileName = Path.GetFileNameWithoutExtension(mName);
             return Path.Combine(m_path, m_fileName);// m_path + "\\" + m_fileName;
+        }
+
+        /// <summary>Gets the path of an existing file whose name matches the given name, ignoring case.</summary>
+        /// <param name="fileName">The file path.</param>
+        /// <returns>fileName if that file exists or no file matches; otherwise the path of the matching file.</returns>
+        /// <remarks>File names are case-sensitive on Linux but not on Windows, where most models are built.</remarks>
+        public static string FindFileIgnoreCase(string fileName)
+        {
+            if (File.Exists(fileName))
+            {
+                return fileName;
+            }
+            string m_path = Path.GetDirectoryName(Path.GetFullPath(fileName));
+            if (!Directory.Exists(m_path))
+            {
+                return fileName;
+            }
+            string m_fileName = Path.GetFileName(fileName);
+            foreach (string file in Directory.GetFiles(m_path))
+            {
+                if (string.Equals(Path.GetFileName(file), m_fileName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return file;
+                }
+            }
+            return fileName;
         }
         private void OpenOutputCVSFiles(string fName)
         {
@@ -1156,7 +1232,7 @@ namespace Csu.Modsim.NetworkUtils
             }
             else
             {
-                MessageBox.Show("Link named" + linkName + " not found in the output");
+                ShowErrorMessage("Link named" + linkName + " not found in the output");
                 return -1;
             }
         }
@@ -1436,11 +1512,13 @@ namespace Csu.Modsim.NetworkUtils
                     //skip saving logic for the interface run file.
                     if (modelFileName != mi.timeseriesInfo.dbFullPath.Replace(".sqlite", "RUN.xy"))
                     {
-                        if (MessageBox.Show("Do you want to copy the current timeseries database file?" + Environment.NewLine + "if [No] is selected, only the active time series will be saved.", "Saving timeseries database", MessageBoxButtons.YesNo) == DialogResult.Yes)
+                        // The error when a question can not be asked (not on Windows); {0} is the question.
+                        string cantAsk = "Error: saving this network's time series database: MODSIM needs to ask whether to {0}, and it can ask only in a dialog box on Windows. To save here, pass checkTSDBCopy false (the default) to XYFileWriter.Write; only the active scenario's time series are then written.";
+                        if (AskYesNo("Do you want to copy the current timeseries database file?" + Environment.NewLine + "if [No] is selected, only the active time series will be saved.", "Saving timeseries database", string.Format(cantAsk, "copy the whole database file (all scenarios) or save only the active scenario")))
                         {
                             if (File.Exists(outFileName))
                             {
-                                if (MessageBox.Show("Do you want to overwrite the existing file?", "File already exists.", MessageBoxButtons.YesNo) == DialogResult.No)
+                                if (!AskYesNo("Do you want to overwrite the existing file?", "File already exists.", string.Format(cantAsk, "overwrite the existing file " + outFileName)))
                                 {
                                     mi.FireOnError(" Error - writing timeseries to database aborted by the user. File was not saved correctly.");
                                     return;
@@ -1465,6 +1543,7 @@ namespace Csu.Modsim.NetworkUtils
                 }
             }
             
+            outFileName = FindFileIgnoreCase(outFileName);
             bool dbFileExist = File.Exists(outFileName);
             if (m_DB == null || m_DB.dbFile!=outFileName)
             {
@@ -1500,7 +1579,7 @@ namespace Csu.Modsim.NetworkUtils
                     m_DB.Bgworker_UpdateTSTables(this, new DoWorkEventArgs(arguments));
                 }
                 catch (Exception ex)
-                { MessageBox.Show(ex.Message); }
+                { ShowErrorMessage(ex.Message); }
 
                 //foreach (string keyStr in mi.m_TimeSeriesTbls.Keys)
                 //{
@@ -1554,7 +1633,8 @@ namespace Csu.Modsim.NetworkUtils
             // Update Data from the database
 
             mi.FireOnMessage("retriving timeseries from database ...");
-            
+            CheckTimeseriesDatabase(mi);
+
             List<object> arguments = new List<object>();
             arguments.Add(mi);
             if (background)
@@ -1574,7 +1654,50 @@ namespace Csu.Modsim.NetworkUtils
                     PopulateTimeSeriedTbls(this, new DoWorkEventArgs(arguments));
                 }
                 catch (Exception ex)
-                { MessageBox.Show(ex.Message); }
+                { ShowErrorMessage(ex.Message); }
+            }
+        }
+
+        /// <summary>Returns the time-series database file the model reads its time series from.</summary>
+        private static string TimeseriesDatabaseFileName(Model mi)
+        {
+            string dbFileName = BaseNameString(mi.fname) + ".sqlite";
+            if (mi.timeseriesInfo.dbPath != "")
+                dbFileName = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(mi.fname), mi.timeseriesInfo.dbPath));
+            return FindFileIgnoreCase(dbFileName);
+        }
+
+        /// <summary>Throws an exception if the time-series database is missing, can't be read, or holds no time series for the
+        /// active scenario.</summary>
+        /// <remarks>Without this check the model would run with empty time series, and opening a missing database would create it empty.</remarks>
+        private static void CheckTimeseriesDatabase(Model mi)
+        {
+            string dbFileName = TimeseriesDatabaseFileName(mi);
+            if (!File.Exists(dbFileName))
+            {
+                string msg = "Error: time-series database not found: " + dbFileName;
+                mi.FireOnError(msg);
+                throw new FileNotFoundException(msg, dbFileName);
+            }
+            string scenarioID = mi.timeseriesInfo.activeScn.ToString();
+            using (SQLiteHelper db = new SQLiteHelper(dbFileName))
+            {
+                // GetDBTable reports a failed query (e.g. a file that is not a database) only through this event.
+                string readError = null;
+                db.FireErrorMessage += delegate (string message) { readError = message; };
+                DataTable infoTable = db.GetDBTable("SELECT ScnID FROM TSTablesInfo WHERE ScnID = " + scenarioID + " LIMIT 1", "TSTablesInfo");
+                if (readError != null)
+                {
+                    string msg = "Error: can't read time-series database " + dbFileName + ": " + readError;
+                    mi.FireOnError(msg);
+                    throw new Exception(msg);
+                }
+                if (infoTable.Rows.Count == 0)
+                {
+                    string msg = "Error: time-series database " + dbFileName + " holds no time series for scenario " + scenarioID;
+                    mi.FireOnError(msg);
+                    throw new Exception(msg);
+                }
             }
         }
 
@@ -1586,12 +1709,7 @@ namespace Csu.Modsim.NetworkUtils
             List<object> arguments = e.Argument as List<object>;
             Csu.Modsim.ModsimModel.Model m_model = arguments[0] as Csu.Modsim.ModsimModel.Model;
            
-            string modelFileName = m_model.fname;
-            string networkName = BaseNameString(modelFileName);
-
-            string outFileName = networkName + ".sqlite";
-            if (m_model.timeseriesInfo.dbPath != "")
-                outFileName = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(modelFileName), m_model.timeseriesInfo.dbPath));
+            string outFileName = TimeseriesDatabaseFileName(m_model);
 
             m_model.FireOnMessage("  Using file: "+ outFileName +".");
             using (m_DB = new SQLiteHelper(outFileName))
@@ -1737,7 +1855,7 @@ namespace Csu.Modsim.NetworkUtils
                     }
                 }
                 catch (Exception ex)
-                { MessageBox.Show(ex.Message); }
+                { ShowErrorMessage(ex.Message); }
             }
         }
 
@@ -1801,7 +1919,7 @@ namespace Csu.Modsim.NetworkUtils
                     }
                 }
                 catch (Exception ex)
-                { MessageBox.Show(ex.Message); }
+                { ShowErrorMessage(ex.Message); }
             }
         }
 

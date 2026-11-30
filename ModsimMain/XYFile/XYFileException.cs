@@ -6,7 +6,7 @@ namespace Csu.Modsim.ModsimIO
     public class XYFileVersionException : ApplicationException
     {
 
-        public XYFileVersionException(string message)
+        public XYFileVersionException(string message) : base(message)
         {
         }
     }
