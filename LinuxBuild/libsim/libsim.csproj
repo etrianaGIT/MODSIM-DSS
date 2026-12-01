@@ -1,0 +1,74 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Builds ModsimMain\libsim\libsim.csproj on Linux (.NET SDK), same sources and assembly name. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <AssemblyName>libsim</AssemblyName>
+    <RootNamespace>Csu.Modsim.ModsimModel</RootNamespace>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <LangVersion>7.3</LangVersion>
+    <Nullable>disable</Nullable>
+    <DefineConstants>TRACE</DefineConstants>
+    <NoWarn>$(NoWarn);CS0162;CS0168;CS0219;CS0414;CS0649;CS0169;CS0618;CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Data.DataSetExtensions" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Xml" />
+    <ProjectReference Include="..\A2CM\A2CM.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\ModsimMain\libsim\Annotate.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\AnnotateList.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\DataImporter.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\HydroCalculator.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\HydropowerControllerDataSet.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\HydropowerControllerDataSet.Designer.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\HydroTargetCalculator.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\HydroTargetUpdater.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\IModsimObject.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\TimePeriod.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\HydropowerController.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\DateList.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\Forecast.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\GLink.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\GModel.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\Gnode.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\HydrologicStateTable.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\HydropowerTarget.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\HydropowerUnit.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\LagInfo.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\Link.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\LinkList.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\MinfoStr.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\MlInfo.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\Mlink.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\MnInfo.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\Mnode.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\Model.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\ModsimCollection.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\ModsimTimer.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\ModsimTimeStep.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\ModsimUnits.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\ModsimUserDefinedTimeStep.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\MrlInfo.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\MyDebugWriter.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\Node.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\OutputControlInfo.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\PowerEfficiencyCurve.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\Properties\AssemblyInfo.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\ResBalance.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\ModelSettings.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\TimeManager.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\TimeSeries.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\TimeSeriesInfo.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\Util.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\VersionController.cs" />
+  </ItemGroup>
+</Project>
