@@ -81,6 +81,8 @@ namespace Csu.Modsim.ModsimModel
         private int dayInflowSteps;
         // routed volume not yet returned because MODSIM volumes are integers
         private double residual;
+        // volume that entered the link and is not yet passed on or handed to linkPrevflow
+        private long storage;
 
         /// <summary>Fraction of the link's flow in the current time step that arrives downstream in the time step
         /// (1 with K under one hour; 0 in time steps that do not end a routing interval, as the outflow is then held,
@@ -96,6 +98,15 @@ namespace Csu.Modsim.ModsimModel
         /// units), or 0 in time steps where none of the flow arrives in the time step and PassLink is closed instead.
         /// rout compares it with the previous iteration's to check convergence.</summary>
         public long IterationBound;
+
+        /// <summary>Volume in the routing that has entered the link but is not yet passed on in the same
+        /// time step or carried into linkPrevflow (MODSIM volume units). With the link's linkPrevflow, it is
+        /// the water in transit on the link. A count of what entered minus what left, not a Muskingum
+        /// storage: rounding and the daily reset change it as they change the flow returned.</summary>
+        public long Storage
+        {
+            get { return storage; }
+        }
 
         /// <summary>Creates the routing of a link.</summary>
         /// <param name="k">Travel time K (hours); above 24 hours, 24 hours is used, as in PRMS</param>
@@ -195,7 +206,7 @@ namespace Csu.Modsim.ModsimModel
             get { return (stepOfDay + 1) % stepsPerInterval == 0; }
         }
 
-        /// <summary>Sets SameStepFactor and the routed volume carried into the current time step.</summary>
+        /// <summary>Sets SameStepFactor and the routed volume carried into the current time step, and takes that volume from Storage.</summary>
         private void Prepare()
         {
             double carried;
@@ -224,6 +235,7 @@ namespace Csu.Modsim.ModsimModel
             // whole volumes; the rounding is carried to later time steps in residual
             CarriedReturn = Math.Max(0, (long)Math.Round(carried + residual));
             residual += carried - CarriedReturn;
+            storage -= CarriedReturn;
         }
 
         /// <summary>Sets the bounds of PassLink and the artificial routing link, and the artificial routing
@@ -265,6 +277,7 @@ namespace Csu.Modsim.ModsimModel
         {
             // any difference between the same-time-step part MODSIM passed on and SameStepFactor * flow is returned later
             residual += SameStepFactor * flow - sameStepReturn;
+            storage += flow - sameStepReturn;
             if (!passThrough)
             {
                 inflowSum += flow;
