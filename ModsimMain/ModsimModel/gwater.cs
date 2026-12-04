@@ -431,11 +431,22 @@ namespace Csu.Modsim.ModsimModel
                         mi.FireOnError("Problem with routing - missing rout link");
                         mi.FireOnError(string.Format("node: {0}", l.to.number.ToString()));
                     }
+                    else if (l.mrlInfo.prmsRouting != null)
+                    {
+                        // PRMS Muskingum routing: bounds from the previous iteration's flow (see
+                        // PrmsMuskingumRouting.SetBounds); the return node gets the flow routed from
+                        // earlier time steps
+                        if (!l.mrlInfo.prmsRouting.SetBounds(l.to.mnInfo.routingLink, l.mlInfo.flow, mi.defaultMaxCap_Super))
+                        {
+                            routConvg = false;
+                        }
+                        l.m.returnNode.mnInfo.iroutreturn = l.mrlInfo.linkPrevflow[0];
+                    }
                     else
                     {
                         // Make artificial routing link want the flow from this
                         // routing link that shows up at least a day after day 0.
-                        long rLossToLater = (long)(l.mlInfo.flow * (1.0 - SameStepRoutingFactor(l)) + DefineConstants.ROFF);
+                        long rLossToLater = (long)(l.mlInfo.flow * (1.0 - l.m.lagfactors[0]) + DefineConstants.ROFF);
 
                         //Commented to avoid overwrite it in the routing routine
                         l.to.mnInfo.routingLink.mlInfo.hi = rLossToLater;
@@ -554,16 +565,6 @@ namespace Csu.Modsim.ModsimModel
         Rename to ShiftRoutePrevFlow.
         \*****************************************************************************/
 
-        /// <summary>The fraction of a routing link's flow in the time step that arrives at its return node in the time step.</summary>
-        public static double SameStepRoutingFactor(Link l)
-        {
-            if (l.mrlInfo.prmsRouting != null)
-            {
-                return l.mrlInfo.prmsRouting.SameStepFactor;
-            }
-            return l.m.lagfactors[0];
-        }
-
         public static void RouteTimeSeries(Model mi)
         {
             // Calculate how much flow and put as hi bound for art routing link
@@ -581,13 +582,14 @@ namespace Csu.Modsim.ModsimModel
                     {
                         if (l.mrlInfo.prmsRouting != null)
                         {
-                            // routing with state: Advance with the time step's flow and the part of it passed
-                            // on in the time step (what the artificial routing link did not take); the flow it
-                            // returns next time step goes to linkPrevflow[1], shifted to linkPrevflow[0]
+                            // routing with state: Advance with the time step's flow and the part of it PassLink
+                            // passed on in the time step; the flow it returns next time step goes to
+                            // linkPrevflow[1], shifted to linkPrevflow[0]. Then the bounds for the next time
+                            // step's first solve (none of its flow yet)
                             PrmsMuskingumRouting r = l.mrlInfo.prmsRouting;
-                            long sameStepReturn = l.mlInfo.flow - (long)(l.mlInfo.flow * (1.0 - r.SameStepFactor) + DefineConstants.ROFF);
-                            r.Advance(l.mlInfo.flow, sameStepReturn);
+                            r.Advance(l.mlInfo.flow, r.PassLink.mlInfo.flow);
                             l.mrlInfo.linkPrevflow[1] += r.CarriedReturn;
+                            r.SetBounds(l.to.mnInfo.routingLink, 0, mi.defaultMaxCap_Super);
                         }
                         else
                         {

@@ -22,19 +22,31 @@ namespace Csu.Modsim.ModsimModel
     /// average inflow at the end of each day.
     ///
     /// Each time step, the routing gives MODSIM the fraction of the link's flow in the time step that arrives
-    /// downstream in the same time step (SameStepFactor, in place of lagfactors[0]) and the flow routed from
-    /// earlier time steps (CarriedReturn, in place of linkPrevflow[0]). Time steps must be whole hours that
-    /// divide the routing interval and the day, and the simulation must start at a time step boundary. A time
-    /// step of several hours that ends a routing interval holds the previous outflow for all but its last
-    /// hour, as PRMS's hourly loop does.
+    /// downstream in the same time step (SameStepFactor) and the flow routed from earlier time steps
+    /// (CarriedReturn, in place of linkPrevflow[0]). Time steps must be whole hours that divide the routing
+    /// interval and the day, and the simulation must start at a time step boundary. A time step of several
+    /// hours that ends a routing interval holds the previous outflow for all but its last hour, as PRMS's
+    /// hourly loop does.
     ///
     /// MODSIM volumes are integers. The routing keeps its state as volumes per time step in doubles and
     /// carries the rounding of the volumes it returns forward (residual), so no volume is lost or gained.
     ///
     /// Use: setnet creates the routing and puts the first time step's CarriedReturn in linkPrevflow[0].
+    /// Before each solve, rout (or, before a time step's first solve, RouteTimeSeries) calls SetBounds.
     /// After each time step converges, RouteTimeSeries calls Advance with the link's flow, which prepares
     /// the next time step, and adds the new CarriedReturn to linkPrevflow[1], which MODSIM shifts to
     /// linkPrevflow[0] for the next time step.
+    ///
+    /// In the network, the routing link ends at an intermediate node (MODSIM's EndRouting node), from which
+    /// the link PassLink passes water on downstream in the same time step and the artificial routing link
+    /// takes the delayed part out of the network (see GlobalMembersGwater.rout). In time steps where part of
+    /// the flow arrives in the same time step (SameStepFactor above 0), the bounds work as lag factors' do:
+    /// the artificial routing link takes the delayed part of the previous iteration's flow at the highest
+    /// priority and PassLink passes the rest, so a demand downstream can draw a release through the link. In
+    /// the other time steps, none of the flow arrives in the time step: PassLink passes nothing, and the
+    /// artificial routing link takes the flow at the cost of water reaching a sink (-10), which is what water
+    /// sent down the river is worth without routing. Taking it at the highest priority there would draw water
+    /// past demands upstream of the routing link, as nothing passes on to let them win it back.
     /// </remarks>
     public class PrmsMuskingumRouting
     {
@@ -78,6 +90,12 @@ namespace Csu.Modsim.ModsimModel
         public long CarriedReturn;
         /// <summary>The routing interval (hours)</summary>
         public double IntervalHours;
+        /// <summary>The link passing the same-time-step part of the flow on downstream (from MODSIM's EndRouting node)</summary>
+        public Link PassLink;
+        /// <summary>The artificial routing link's upper bound set by SetBounds in the current iteration (MODSIM volume
+        /// units), or 0 in time steps where none of the flow arrives in the time step and PassLink is closed instead.
+        /// rout compares it with the previous iteration's to check convergence.</summary>
+        public long IterationBound;
 
         /// <summary>Creates the routing of a link.</summary>
         /// <param name="k">Travel time K (hours); above 24 hours, 24 hours is used, as in PRMS</param>
@@ -206,6 +224,38 @@ namespace Csu.Modsim.ModsimModel
             // whole volumes; the rounding is carried to later time steps in residual
             CarriedReturn = Math.Max(0, (long)Math.Round(carried + residual));
             residual += carried - CarriedReturn;
+        }
+
+        /// <summary>Sets the bounds of PassLink and the artificial routing link, and the artificial routing
+        /// link's cost, for the next solve of the time step (see the class remarks).</summary>
+        /// <param name="artificialLink">The artificial routing link from the routing link's EndRouting node</param>
+        /// <param name="flow">The routing link's flow in the previous iteration of the time step, or 0 before its first solve</param>
+        /// <param name="maxCap">An upper bound that does not limit flow</param>
+        /// <returns>Whether the bound is the same as in the previous iteration</returns>
+        public bool SetBounds(Link artificialLink, long flow, long maxCap)
+        {
+            long bound;
+            if (SameStepFactor > 0.0)
+            {
+                // as lag factors: the delayed part of the previous iteration's flow at the highest priority
+                // (-COST_LARGE + 1, the cost setnet gives lag factors' artificial routing link)
+                bound = (long)(flow * (1.0 - SameStepFactor) + DefineConstants.ROFF);
+                artificialLink.mlInfo.hi = bound;
+                artificialLink.mlInfo.cost = -DefineConstants.COST_LARGE + 1;
+                PassLink.mlInfo.hi = maxCap;
+            }
+            else
+            {
+                // none of the flow arrives in the time step: all of it leaves, worth what water reaching a sink is
+                bound = 0;
+                artificialLink.mlInfo.hi = maxCap;
+                artificialLink.mlInfo.cost = -50000 + 10 * DefineConstants.COST_SINK;
+                PassLink.mlInfo.hi = 0;
+            }
+            // for rout's convergence check: the link has converged when the bound stops changing
+            bool same = bound == IterationBound;
+            IterationBound = bound;
+            return same;
         }
 
         /// <summary>Updates the routing with the link's flow in the time step, after the time step converged, and prepares the next time step.</summary>

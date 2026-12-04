@@ -711,6 +711,26 @@ namespace Csu.Modsim.ModsimModel
                         }
                         // the flow returned in the first time step (0: the routing starts empty)
                         l.mrlInfo.linkPrevflow[0] = l.mrlInfo.prmsRouting.CarriedReturn;
+                        string passName = "ZeroFlowLink" + l.number.ToString();
+                        for (LinkList ll = l.to.OutflowLinks; ll != null; ll = ll.next)
+                        {
+                            if (ll.link.name == passName)
+                            {
+                                l.mrlInfo.prmsRouting.PassLink = ll.link;
+                            }
+                        }
+                        if (l.mrlInfo.prmsRouting.PassLink == null)
+                        {
+                            mi.FireOnError(string.Concat("PRMS Muskingum routing: missing ", passName, " for link ", l.name));
+                            return true;
+                        }
+                        // PassLink costs 1, so a routing link's artificial routing link takes its
+                        // delayed part before passed water can feed that of a routing link downstream
+                        // (all at the same highest priority). The artificial routing link's cost and
+                        // both bounds are set each iteration (see PrmsMuskingumRouting.SetBounds).
+                        l.mrlInfo.prmsRouting.PassLink.m.cost = 1;
+                        l.mrlInfo.prmsRouting.PassLink.mlInfo.cost = 1;
+                        l.mrlInfo.prmsRouting.SetBounds(l.to.mnInfo.routingLink, 0, mi.defaultMaxCap_Super);
                         // the flow carried to the next time step goes to linkPrevflow[1], which
                         // shiftLinkPrevflow moves to linkPrevflow[0] and clears only with maxLags of
                         // at least 1 (n_lags 0 would return it again every time step)
