@@ -159,6 +159,11 @@ namespace Csu.Modsim.ModsimIO
                             xyOutStream.WriteLine("idstrc " + link.m.returnNode.number);
                         }
                         XYFileWriter.WriteIndexedFloatList("llagfact", link.m.lagfactors, 0, xyOutStream);
+                        // Routing method and PRMS Muskingum parameters, written only when they differ from the defaults (at compression level Full)
+                        XYFileWriter.WriteInteger("routingMethod", xyOutStream, (long)link.m.routingMethod, 0);
+                        XYFileWriter.WriteFloat("routingK", xyOutStream, link.m.routingK, 0);
+                        XYFileWriter.WriteFloat("routingX", xyOutStream, link.m.routingX, 0);
+                        XYFileWriter.WriteBoolean("routingDailyReset", xyOutStream, link.m.routingDailyReset, false);
                         XYFileWriter.WriteInteger("lstg_only", xyOutStream, link.m.flagStorageStepOnly, 0);
                         //If Not link.m.linkChannelLoss Is Nothing Then
                         //    XYFileWriter.WriteInteger("llinkchloss", xyOutStream, link.m.linkChannelLoss.number, -999)

@@ -431,6 +431,17 @@ namespace Csu.Modsim.ModsimModel
                         mi.FireOnError("Problem with routing - missing rout link");
                         mi.FireOnError(string.Format("node: {0}", l.to.number.ToString()));
                     }
+                    else if (l.mrlInfo.prmsRouting != null)
+                    {
+                        // PRMS Muskingum routing: bounds from the previous iteration's flow (see
+                        // PrmsMuskingumRouting.SetBounds); the return node gets the flow routed from
+                        // earlier time steps
+                        if (!l.mrlInfo.prmsRouting.SetBounds(l.to.mnInfo.routingLink, l.mlInfo.flow, mi.defaultMaxCap_Super))
+                        {
+                            routConvg = false;
+                        }
+                        l.m.returnNode.mnInfo.iroutreturn = l.mrlInfo.linkPrevflow[0];
+                    }
                     else
                     {
                         // Make artificial routing link want the flow from this
@@ -569,9 +580,23 @@ namespace Csu.Modsim.ModsimModel
                     }
                     else
                     {
-                        for (int k = 1; k < mi.maxLags; k++)
+                        if (l.mrlInfo.prmsRouting != null)
                         {
-                            l.mrlInfo.linkPrevflow[k] += (long)((double)l.mlInfo.flow * l.m.lagfactors[k] + 0.5);
+                            // routing with state: Advance with the time step's flow and the part of it PassLink
+                            // passed on in the time step; the flow it returns next time step goes to
+                            // linkPrevflow[1], shifted to linkPrevflow[0]. Then the bounds for the next time
+                            // step's first solve (none of its flow yet)
+                            PrmsMuskingumRouting r = l.mrlInfo.prmsRouting;
+                            r.Advance(l.mlInfo.flow, r.PassLink.mlInfo.flow);
+                            l.mrlInfo.linkPrevflow[1] += r.CarriedReturn;
+                            r.SetBounds(l.to.mnInfo.routingLink, 0, mi.defaultMaxCap_Super);
+                        }
+                        else
+                        {
+                            for (int k = 1; k < mi.maxLags; k++)
+                            {
+                                l.mrlInfo.linkPrevflow[k] += (long)((double)l.mlInfo.flow * l.m.lagfactors[k] + 0.5);
+                            }
                         }
                     }
                 }
