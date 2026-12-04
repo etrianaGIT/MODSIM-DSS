@@ -435,7 +435,7 @@ namespace Csu.Modsim.ModsimModel
                     {
                         // Make artificial routing link want the flow from this
                         // routing link that shows up at least a day after day 0.
-                        long rLossToLater = (long)(l.mlInfo.flow * (1.0 - l.m.lagfactors[0]) + DefineConstants.ROFF);
+                        long rLossToLater = (long)(l.mlInfo.flow * (1.0 - SameStepRoutingFactor(l)) + DefineConstants.ROFF);
 
                         //Commented to avoid overwrite it in the routing routine
                         l.to.mnInfo.routingLink.mlInfo.hi = rLossToLater;
@@ -554,6 +554,16 @@ namespace Csu.Modsim.ModsimModel
         Rename to ShiftRoutePrevFlow.
         \*****************************************************************************/
 
+        /// <summary>The fraction of a routing link's flow in the time step that arrives at its return node in the time step.</summary>
+        public static double SameStepRoutingFactor(Link l)
+        {
+            if (l.mrlInfo.prmsRouting != null)
+            {
+                return l.mrlInfo.prmsRouting.SameStepFactor;
+            }
+            return l.m.lagfactors[0];
+        }
+
         public static void RouteTimeSeries(Model mi)
         {
             // Calculate how much flow and put as hi bound for art routing link
@@ -569,9 +579,22 @@ namespace Csu.Modsim.ModsimModel
                     }
                     else
                     {
-                        for (int k = 1; k < mi.maxLags; k++)
+                        if (l.mrlInfo.prmsRouting != null)
                         {
-                            l.mrlInfo.linkPrevflow[k] += (long)((double)l.mlInfo.flow * l.m.lagfactors[k] + 0.5);
+                            // routing with state: Advance with the time step's flow and the part of it passed
+                            // on in the time step (what the artificial routing link did not take); the flow it
+                            // returns next time step goes to linkPrevflow[1], shifted to linkPrevflow[0]
+                            PrmsMuskingumRouting r = l.mrlInfo.prmsRouting;
+                            long sameStepReturn = l.mlInfo.flow - (long)(l.mlInfo.flow * (1.0 - r.SameStepFactor) + DefineConstants.ROFF);
+                            r.Advance(l.mlInfo.flow, sameStepReturn);
+                            l.mrlInfo.linkPrevflow[1] += r.CarriedReturn;
+                        }
+                        else
+                        {
+                            for (int k = 1; k < mi.maxLags; k++)
+                            {
+                                l.mrlInfo.linkPrevflow[k] += (long)((double)l.mlInfo.flow * l.m.lagfactors[k] + 0.5);
+                            }
                         }
                     }
                 }

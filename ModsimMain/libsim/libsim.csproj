@@ -136,6 +136,7 @@
     <Compile Include="HydropowerTarget.cs" />
     <Compile Include="HydropowerUnit.cs" />
     <Compile Include="LagInfo.cs" />
+    <Compile Include="PrmsMuskingumRouting.cs" />
     <Compile Include="Link.cs" />
     <Compile Include="LinkList.cs" />
     <Compile Include="MinfoStr.cs" />

@@ -23,6 +23,10 @@ namespace Csu.Modsim.ModsimModel
             spyldc = 0.0;
             transc = 0.0;
             distc = 0.0;
+            routingMethod = RoutingMethod.LagFactors;
+            routingK = 0.0;
+            routingX = 0.0;
+            routingDailyReset = false;
             returnNode = null;
             //m->laglink          = 0;
             lnkallow = 0;
@@ -88,6 +92,16 @@ namespace Csu.Modsim.ModsimModel
         public double transc;
         /// <summary>Distance to influence location for channel loss lag factors computation</summary>
         public double distc;
+        /// <summary>Routing method of a routing link</summary>
+        /// <remarks>LagFactors uses lagfactors; PrmsMuskingum routes with routingK and routingX (see PrmsMuskingumRouting)</remarks>
+        public RoutingMethod routingMethod;
+        /// <summary>Travel time K (hours) for PRMS Muskingum routing</summary>
+        /// <remarks>Under one hour, the flow passes through without delay; above 24 hours, 24 hours is used, as in PRMS</remarks>
+        public double routingK;
+        /// <summary>Muskingum weighting factor X for PRMS Muskingum routing (0 to 0.5)</summary>
+        public double routingX;
+        /// <summary>PRMS Muskingum routing resets the previous inflow to the day's average inflow at the end of each day, as PRMS does</summary>
+        public bool routingDailyReset;
         /// <summary>Return location node for channel loss or routing</summary>
         /// <remarks>Optional for channel loss; required for routing links</remarks>
         public Node returnNode;
