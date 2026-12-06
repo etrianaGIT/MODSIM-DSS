@@ -454,7 +454,8 @@ namespace Csu.Modsim.ModsimModel
                             {
                                 //In backrouting case, the link downstream of the routing link has a very high cost, forcing the flow to
                                 //	not go through there.  The current flow need to be returned downstream.
-                                l.m.returnNode.mnInfo.iroutreturn = l.mrlInfo.linkPrevflow[0] + (long)(((double)l.mlInfo.flow * l.m.lagfactors[0]) + DefineConstants.ROFF);
+                                //	Only the flow the artificial routing link takes is routed (see RoutedFlow).
+                                l.m.returnNode.mnInfo.iroutreturn = l.mrlInfo.linkPrevflow[0] + (long)(((double)RoutedFlow(mi, l) * l.m.lagfactors[0]) + DefineConstants.ROFF);
                             }
                             else // physical routing only
                             {
@@ -548,6 +549,18 @@ namespace Csu.Modsim.ModsimModel
             return convg;
         }
 
+        // The flow a routing link routes with lag factors: all of its flow, except with back routing, where flow
+        // forced past the artificial routing link (through the ZeroFlowLink, to the routing link's own downstream
+        // node) is not routed, as it already reaches that node in this time step.
+        public static long RoutedFlow(Model mi, Link l)
+        {
+            if (mi.backRouting && l.to.mnInfo.routingLink != null)
+            {
+                return Math.Min(l.mlInfo.flow, l.to.mnInfo.routingLink.mlInfo.flow);
+            }
+            return l.mlInfo.flow;
+        }
+
         /*****************************************************************************
         RouteTimeSeries - Shift previous days of routed flows
         -------------------------------------------------------------------------------
@@ -569,9 +582,10 @@ namespace Csu.Modsim.ModsimModel
                     }
                     else
                     {
+                        long routedFlow = RoutedFlow(mi, l);
                         for (int k = 1; k < mi.maxLags; k++)
                         {
-                            l.mrlInfo.linkPrevflow[k] += (long)((double)l.mlInfo.flow * l.m.lagfactors[k] + 0.5);
+                            l.mrlInfo.linkPrevflow[k] += (long)((double)routedFlow * l.m.lagfactors[k] + 0.5);
                         }
                     }
                 }
