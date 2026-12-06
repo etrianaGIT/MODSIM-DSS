@@ -414,10 +414,30 @@ namespace Csu.Modsim.ModsimModel
         -------------------------------------------------------------------------------
         \*****************************************************************************/
         private static long rout_LastMonthPrinted = -1;
+        /// <summary>Sets the routed return (iroutreturn) to zero at the return nodes of all routing links.</summary>
+        /// <remarks>Several routing links can return at one node, so each adds its routed return to the node's, which
+        /// must start from zero. Called by rout before each iteration's returns and by OperateInit.ZeroNodeArrays at
+        /// the start of each time step.</remarks>
+        public static void ZeroRoutedReturns(Model mi)
+        {
+            for (int i = 0; i < mi.mInfo.realLinkList.Length; i++)
+            {
+                Link l = mi.mInfo.realLinkList[i];
+                if (l.m.loss_coef >= 1 && l.m.returnNode != null)
+                {
+                    l.m.returnNode.mnInfo.iroutreturn = 0;
+                }
+            }
+        }
+
         public static bool rout(Model mi, ref long maxd2)
         {
             bool routConvg = true;
             maxd2 = 0;
+
+            // Several routing links can return at one node: start each return node's iroutreturn from zero, and
+            // each routing link below adds its routed return to it
+            ZeroRoutedReturns(mi);
 
             // Calculate how much flow and put as hi bound for art routing link
             for (int i = 0; i < mi.mInfo.realLinkList.Length; i++)
@@ -454,12 +474,12 @@ namespace Csu.Modsim.ModsimModel
                             {
                                 //In backrouting case, the link downstream of the routing link has a very high cost, forcing the flow to
                                 //	not go through there.  The current flow need to be returned downstream.
-                                l.m.returnNode.mnInfo.iroutreturn = l.mrlInfo.linkPrevflow[0] + (long)(((double)l.mlInfo.flow * l.m.lagfactors[0]) + DefineConstants.ROFF);
+                                l.m.returnNode.mnInfo.iroutreturn += l.mrlInfo.linkPrevflow[0] + (long)(((double)l.mlInfo.flow * l.m.lagfactors[0]) + DefineConstants.ROFF);
                             }
                             else // physical routing only
                             {
                                 //Only previously routed flows need to be returned.
-                                l.m.returnNode.mnInfo.iroutreturn = l.mrlInfo.linkPrevflow[0];
+                                l.m.returnNode.mnInfo.iroutreturn += l.mrlInfo.linkPrevflow[0];
                             }
                         }
                         else
