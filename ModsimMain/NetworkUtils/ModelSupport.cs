@@ -1633,7 +1633,8 @@ namespace Csu.Modsim.NetworkUtils
             // Update Data from the database
 
             mi.FireOnMessage("retriving timeseries from database ...");
-            
+            CheckTimeseriesDatabase(mi);
+
             List<object> arguments = new List<object>();
             arguments.Add(mi);
             if (background)
@@ -1657,6 +1658,49 @@ namespace Csu.Modsim.NetworkUtils
             }
         }
 
+        /// <summary>Returns the time-series database file the model reads its time series from.</summary>
+        private static string TimeseriesDatabaseFileName(Model mi)
+        {
+            string dbFileName = BaseNameString(mi.fname) + ".sqlite";
+            if (mi.timeseriesInfo.dbPath != "")
+                dbFileName = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(mi.fname), mi.timeseriesInfo.dbPath));
+            return FindFileIgnoreCase(dbFileName);
+        }
+
+        /// <summary>Throws an exception if the time-series database is missing, can't be read, or holds no time series for the
+        /// active scenario.</summary>
+        /// <remarks>Without this check the model would run with empty time series, and opening a missing database would create it empty.</remarks>
+        private static void CheckTimeseriesDatabase(Model mi)
+        {
+            string dbFileName = TimeseriesDatabaseFileName(mi);
+            if (!File.Exists(dbFileName))
+            {
+                string msg = "Error: time-series database not found: " + dbFileName;
+                mi.FireOnError(msg);
+                throw new FileNotFoundException(msg, dbFileName);
+            }
+            string scenarioID = mi.timeseriesInfo.activeScn.ToString();
+            using (SQLiteHelper db = new SQLiteHelper(dbFileName))
+            {
+                // GetDBTable reports a failed query (e.g. a file that is not a database) only through this event.
+                string readError = null;
+                db.FireErrorMessage += delegate (string message) { readError = message; };
+                DataTable infoTable = db.GetDBTable("SELECT ScnID FROM TSTablesInfo WHERE ScnID = " + scenarioID + " LIMIT 1", "TSTablesInfo");
+                if (readError != null)
+                {
+                    string msg = "Error: can't read time-series database " + dbFileName + ": " + readError;
+                    mi.FireOnError(msg);
+                    throw new Exception(msg);
+                }
+                if (infoTable.Rows.Count == 0)
+                {
+                    string msg = "Error: time-series database " + dbFileName + " holds no time series for scenario " + scenarioID;
+                    mi.FireOnError(msg);
+                    throw new Exception(msg);
+                }
+            }
+        }
+
         private void PopulateTimeSeriedTbls(object sender, DoWorkEventArgs e)
         {
             Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
@@ -1665,13 +1709,7 @@ namespace Csu.Modsim.NetworkUtils
             List<object> arguments = e.Argument as List<object>;
             Csu.Modsim.ModsimModel.Model m_model = arguments[0] as Csu.Modsim.ModsimModel.Model;
            
-            string modelFileName = m_model.fname;
-            string networkName = BaseNameString(modelFileName);
-
-            string outFileName = networkName + ".sqlite";
-            if (m_model.timeseriesInfo.dbPath != "")
-                outFileName = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(modelFileName), m_model.timeseriesInfo.dbPath));
-            outFileName = FindFileIgnoreCase(outFileName);
+            string outFileName = TimeseriesDatabaseFileName(m_model);
 
             m_model.FireOnMessage("  Using file: "+ outFileName +".");
             using (m_DB = new SQLiteHelper(outFileName))
