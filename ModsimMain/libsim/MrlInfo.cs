@@ -78,6 +78,8 @@ namespace Csu.Modsim.ModsimModel
         public long irent;
         /// <summary>Array of future lagged flows asscociated with routing or channel loss</summary>
         public long[] linkPrevflow;
+        /// <summary>State of a routing link's PRMS Muskingum routing; null for other links</summary>
+        public PrmsMuskingumRouting prmsRouting;
         /// <summary>Represents this links proportion of an undistributed amount because of integer math</summary>
         public double biasFrac;
         /// <summary>Ownership link - amount of contribution to last fill rent pool

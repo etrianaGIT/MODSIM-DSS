@@ -143,6 +143,10 @@ namespace Csu.Modsim.ModsimModel
             {
                 m.lagfactors[i] = src.m.lagfactors[i];
             }
+            m.routingMethod = src.m.routingMethod;
+            m.routingK = src.m.routingK;
+            m.routingX = src.m.routingX;
+            m.routingDailyReset = src.m.routingDailyReset;
             m.waterRightsDate = src.m.waterRightsDate;
             for (int i = 0; i < 7; i++)
             {

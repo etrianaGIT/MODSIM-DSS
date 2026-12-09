@@ -1,0 +1,260 @@
+xyVersion 8.6
+numhydtables 0
+n_links 5
+n_nodes 6
+n_lags 1
+ExtManualStorageRightActive False
+ExtStorageRightActive False
+ExtWaterRightsActive False
+ExtLastFillRentActive False
+NonstorageNodeSize 0
+DemandNodeSize 0
+ReservoirNodeSize 0
+LinkSize 0
+BackgroundImageLocation 
+BackgroundImageSize 0
+DefaultFlowUnits acre-ft/day
+DefaultStorageUnits acre-ft
+hydroCtrl
+ExtHydropowerActive False
+node
+name In
+nuid 2eb0bda0-3140-4637-ba44-37231fbb6f31
+desc 
+num 1
+ntype 2
+out 1
+tsinflow
+variesbyyear True
+units acre-ft/day
+01/01/2000 00:00:00	0
+01/01/2000 06:00:00	5000
+01/01/2000 07:00:00	15000
+01/01/2000 08:00:00	30000
+01/01/2000 09:00:00	45000
+01/01/2000 10:00:00	50000
+01/01/2000 11:00:00	45000
+01/01/2000 12:00:00	35000
+01/01/2000 13:00:00	25000
+01/01/2000 14:00:00	18000
+01/01/2000 15:00:00	12000
+01/01/2000 16:00:00	8000
+01/01/2000 17:00:00	5000
+01/01/2000 18:00:00	3000
+01/01/2000 19:00:00	1500
+01/01/2000 20:00:00	500
+01/01/2000 21:00:00	0
+pos
+0 100.0000
+1 100.0000
+labelpos
+0 0.0000
+1 0.0000
+node
+name A
+nuid 95a00648-18b5-48df-8f82-0486ffe9a447
+desc 
+num 2
+ntype 2
+in 1
+out 2
+pos
+0 100.0000
+1 200.0000
+labelpos
+0 0.0000
+1 0.0000
+node
+name B
+nuid 11e9561d-6eff-4975-906a-8733ad70e3ee
+desc 
+num 3
+ntype 2
+in 2
+out 3
+pos
+0 100.0000
+1 300.0000
+labelpos
+0 0.0000
+1 0.0000
+node
+name C
+nuid 5970f51a-0515-483d-8d1b-2beec7abd2b9
+desc 
+num 4
+ntype 2
+in 3
+out 4
+out 5
+pos
+0 100.0000
+1 400.0000
+labelpos
+0 0.0000
+1 0.0000
+node
+name Dem
+nuid 806377aa-8ca2-4762-9f64-c2d8dc633055
+desc 
+num 5
+ntype 3
+in 4
+pos
+0 100.0000
+1 500.0000
+labelpos
+0 0.0000
+1 0.0000
+pcapUnits acre-ft/day
+demr
+0 10
+tsdemand
+variesbyyear True
+units acre-ft/day
+01/01/2000 00:00:00	2000
+node
+name Sink
+nuid 2f462a09-7c57-4ab4-a331-740ba0602449
+desc 
+num 6
+ntype 3
+in 5
+pos
+0 100.0000
+1 600.0000
+labelpos
+0 0.0000
+1 0.0000
+pcapUnits acre-ft/day
+demr
+0 900
+tsdemand
+variesbyyear True
+units acre-ft/day
+01/01/2000 00:00:00	100000
+link
+lname InA
+luid 210cd9ac-8e11-48eb-a984-025d1753f6a7
+ldescription 
+lnum 1
+fromnum 1
+tonum 2
+link
+lname R1
+luid f69f4395-6cb0-480d-9847-860c8e9279a0
+ldescription 
+lnum 2
+fromnum 2
+tonum 3
+xlcf 1
+idstrc 3
+routingMethod 1
+routingK 3
+routingX 0.2
+link
+lname R2
+luid 505fadb2-0f16-4813-81ca-d95ef276c4b6
+ldescription 
+lnum 3
+fromnum 3
+tonum 4
+xlcf 1
+idstrc 4
+routingMethod 1
+routingK 12
+routingDailyReset True
+link
+lname CDem
+luid 319150e2-774d-42ae-93cb-5e71ffd8ffb9
+ldescription 
+lnum 4
+fromnum 4
+tonum 5
+link
+lname CSink
+luid daaa7888-edd0-4db4-8abf-792a91c3ba6d
+ldescription 
+lnum 5
+fromnum 4
+tonum 6
+ially 1 # Explicit_Targets
+iplot 0
+iprd Hourly
+iut 0
+n_years 1
+rdim
+0 0
+1 0
+2 1000
+3 1000
+title t
+uselags 1
+maxit 100
+gw_cp 0.05
+flowth_cp 0.00005
+evap_cp 0.01
+infeasrestart 0
+relxacrul 0
+dataStartDate 01/01/2000 00:00:00
+dataEndDate 01/04/2000 00:00:00
+startingDate 01/01/2000 00:00:00
+endingDate 01/04/2000 00:00:00
+accrualDate 01/01/2000 00:00:00
+seasCapDate 01/01/1900 00:00:00
+accuracy 4
+defaultMaxCap 99999999999
+res_output 1
+dws_rel 1
+elev_end 1
+evp_loss 1
+evp_rate 1
+gwater 1
+head_avg 1
+hydra_Cap 1
+powr_avg 1
+powr_pk 1
+pump_in 1
+pump_out 1
+pwr_2nd 1
+seepage 1
+spills 1
+stor_beg 1
+stor_end 1
+stor_trg 1
+unreg_in 1
+ups_rel 1
+dem_output 1
+dem_sht 1
+demand 1
+gw_in 1
+surf_in 1
+acc_flow 1
+acc_output 1
+acrl 1
+stgl 1
+flo_flow 1
+flo_output 1
+loss 1
+natflow 1
+fromgwtono 1
+gw_output 1
+noTimeStepsInMemorygwinfiltra 1
+spcl_rpts 0
+part_flows 0
+ver7OutputFiles 0
+ver8MSDBOutputFiles 0
+SQLiteOutputFiles 1
+DeleteTempVer8OutputFiles 1
+noTimeStepsInMemory 12
+hydroStateOUT 1
+nonStorage_output 1
+l_MaxOUT 1
+l_MinOUT 1
+Flow_ThruOUT 1
+Rout_RetOUT 1
+InflowOUT 1
+nomaxmesg 0
+constsysst 0
+IsBackRoutingActive 0
+IsStorageAccountWithRouting 0

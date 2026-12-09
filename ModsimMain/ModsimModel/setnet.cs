@@ -630,6 +630,16 @@ namespace Csu.Modsim.ModsimModel
             for (int i = 0; i < mi.mInfo.realLinkList.Length; i++)
             {
                 Link l = mi.mInfo.realLinkList[i];
+                if (!Enum.IsDefined(typeof(RoutingMethod), l.m.routingMethod))
+                {
+                    mi.FireOnError(string.Format("Unknown routingMethod {0}; link {1}", (int)l.m.routingMethod, l.name));
+                    return true;
+                }
+                if (l.m.routingMethod == RoutingMethod.PrmsMuskingum && l.m.loss_coef < 1)
+                {
+                    mi.FireOnError(string.Concat("PRMS Muskingum routing (routingMethod 1) needs a routing link (xlcf 1 or above); link ", l.name));
+                    return true;
+                }
                 if (l.m.loss_coef > 0 && l.m.loss_coef < 1) // gw chanloss link
                 {
                     if (l.from.mnInfo.chanLossLink == null) // not created yet
@@ -674,6 +684,57 @@ namespace Csu.Modsim.ModsimModel
                         rtnL.mlInfo = new MlInfo();
                         rtnL.mlInfo.isArtificial = true;
                         l.m.returnNode.mnInfo.infLink = rtnL;
+                    }
+                    if (l.m.routingMethod == RoutingMethod.PrmsMuskingum)
+                    {
+                        if (mi.backRouting)
+                        {
+                            mi.FireOnError(string.Concat("PRMS Muskingum routing is not implemented with back routing; link ", l.name));
+                            return true;
+                        }
+                        if (mi.infeasibleRestart > 0)
+                        {
+                            // a restart would rerun time steps with the routing state of later ones
+                            mi.FireOnError(string.Concat("PRMS Muskingum routing is not implemented with infeasrestart; link ", l.name));
+                            return true;
+                        }
+                        // the time step length, and the start's hour of day for the routing intervals and the daily reset
+                        DateTime start = mi.TimeStepManager.startingDate;
+                        try
+                        {
+                            l.mrlInfo.prmsRouting = new PrmsMuskingumRouting(l.m.routingK, l.m.routingX, l.m.routingDailyReset, mi.timeStep.ToTimeSpan(start).TotalHours, start.TimeOfDay.TotalHours);
+                        }
+                        catch (ArgumentException e)
+                        {
+                            mi.FireOnError(string.Concat(e.Message, " Link ", l.name));
+                            return true;
+                        }
+                        // the flow returned in the first time step (0: the routing starts empty)
+                        l.mrlInfo.linkPrevflow[0] = l.mrlInfo.prmsRouting.CarriedReturn;
+                        string passName = "ZeroFlowLink" + l.number.ToString();
+                        for (LinkList ll = l.to.OutflowLinks; ll != null; ll = ll.next)
+                        {
+                            if (ll.link.name == passName)
+                            {
+                                l.mrlInfo.prmsRouting.PassLink = ll.link;
+                            }
+                        }
+                        if (l.mrlInfo.prmsRouting.PassLink == null)
+                        {
+                            mi.FireOnError(string.Concat("PRMS Muskingum routing: missing ", passName, " for link ", l.name));
+                            return true;
+                        }
+                        // PassLink costs 1, so a routing link's artificial routing link takes its
+                        // delayed part before passed water can feed that of a routing link downstream
+                        // (all at the same highest priority). The artificial routing link's cost and
+                        // both bounds are set each iteration (see PrmsMuskingumRouting.SetBounds).
+                        l.mrlInfo.prmsRouting.PassLink.m.cost = 1;
+                        l.mrlInfo.prmsRouting.PassLink.mlInfo.cost = 1;
+                        l.mrlInfo.prmsRouting.SetBounds(l.to.mnInfo.routingLink, 0, mi.defaultMaxCap_Super);
+                        // the flow carried to the next time step goes to linkPrevflow[1], which
+                        // shiftLinkPrevflow moves to linkPrevflow[0] and clears only with maxLags of
+                        // at least 1 (n_lags 0 would return it again every time step)
+                        mi.maxLags = Math.Max(mi.maxLags, 1);
                     }
                 }
             }
