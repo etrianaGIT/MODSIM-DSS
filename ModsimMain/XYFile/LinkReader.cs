@@ -302,6 +302,11 @@ namespace Csu.Modsim.ModsimIO
                 Array.Resize(ref link.m.lagfactors, 1201);
                 // mi.nlags) ' Note: upper bounds is +1
                 //End If
+                // Routing method of a routing link, and the parameters of PRMS Muskingum routing (see Mlink)
+                link.m.routingMethod = (RoutingMethod)XYFileReader.ReadInteger("routingMethod", 0, file, startIndex, endIndex);
+                link.m.routingK = XYFileReader.ReadFloat("routingK", 0, file, startIndex, endIndex);
+                link.m.routingX = XYFileReader.ReadFloat("routingX", 0, file, startIndex, endIndex);
+                link.m.routingDailyReset = XYFileReader.ReadBoolean("routingDailyReset", false, file, startIndex, endIndex);
                 link.m.waterRightsDate = TimeManager.missingDate;
                 // default
                 if (mi.inputVersion.Type == InputVersionType.V056)

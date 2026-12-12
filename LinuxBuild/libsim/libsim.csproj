@@ -44,6 +44,7 @@
     <Compile Include="..\..\ModsimMain\libsim\HydropowerTarget.cs" />
     <Compile Include="..\..\ModsimMain\libsim\HydropowerUnit.cs" />
     <Compile Include="..\..\ModsimMain\libsim\LagInfo.cs" />
+    <Compile Include="..\..\ModsimMain\libsim\PrmsMuskingumRouting.cs" />
     <Compile Include="..\..\ModsimMain\libsim\Link.cs" />
     <Compile Include="..\..\ModsimMain\libsim\LinkList.cs" />
     <Compile Include="..\..\ModsimMain\libsim\MinfoStr.cs" />
