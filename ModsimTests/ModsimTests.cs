@@ -181,6 +181,13 @@ namespace Csu.Modsim.ModsimTests
                 testFiles[i] = testFiles[i].Replace("OUTPUT", "");
                 testFiles[i] = testFiles[i].Replace(Path.GetExtension(testFiles[i]),".xy");
             }
+            // With back routing, MODSIM writes the output to <name>BROUTPUT instead of <name>OUTPUT
+            for (int i = 0; i < testOUTFiles.Length; i++)
+            {
+                string brOUTFile = Path.Combine(Path.GetDirectoryName(testOUTFiles[i]), Path.GetFileName(testOUTFiles[i]).Replace("OUTPUT.", "BROUTPUT."));
+                if (!File.Exists(testOUTFiles[i]) && File.Exists(brOUTFile))
+                    testOUTFiles[i] = brOUTFile;
+            }
             
             for (int i = 0; i < origMdbFiles.Length; i++)
             {
