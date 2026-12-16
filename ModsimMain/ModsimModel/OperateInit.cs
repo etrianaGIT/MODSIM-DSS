@@ -181,6 +181,9 @@ namespace Csu.Modsim.ModsimModel
         }
         public static void ZeroNodeArrays(Model mi)
         {
+            // Several routing links can return at one node: start each return node's iroutreturn from zero, and
+            // each routing link below adds the flow routed to it from earlier time steps
+            GlobalMembersGwater.ZeroRoutedReturns(mi);
             for (int i = 0; i < mi.mInfo.realNodesList.Length; i++)
             {
                 Node n = mi.mInfo.realNodesList[i];
@@ -193,10 +196,11 @@ namespace Csu.Modsim.ModsimModel
                 for (LinkList ll = n.OutflowLinks; ll != null; ll = ll.next)
                 {
                     Link l = ll.link;
-                    if (l.m.loss_coef == 1.0)   // routing link
+                    // routing link (with a return node, as in rout)
+                    if (l.m.loss_coef >= 1.0 && l.m.returnNode != null)
                     {
                         Node n2 = l.m.returnNode;
-                        n2.mnInfo.iroutreturn = l.mrlInfo.linkPrevflow[0];
+                        n2.mnInfo.iroutreturn += l.mrlInfo.linkPrevflow[0];
                     }
                 }
             }
