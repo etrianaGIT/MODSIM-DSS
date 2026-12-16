@@ -1,7 +1,7 @@
 xyVersion 8.6
 numhydtables 0
-n_links 3
-n_nodes 4
+n_links 4
+n_nodes 5
 n_lags 5
 ExtManualStorageRightActive False
 ExtStorageRightActive False
@@ -59,6 +59,7 @@ num 3
 ntype 2
 in 1
 in 2
+in 4
 out 3
 pos
 0 282.0000
@@ -80,6 +81,23 @@ pos
 labelpos
 0 394.5000
 1 149.0000
+select 0
+node
+name NonStorage3
+nuid 8f807a53-6a0a-4e6e-a6e6-cefbf42e53b8
+desc 
+num 5
+ntype 2
+out 4
+tsinflow
+units acre-ft/month
+01/01/1980 00:00:00	30000
+pos
+0 246.0703
+1 253.0000
+labelpos
+0 246.0703
+1 261.5000
 select 0
 link
 lname NonStorage_NonStorage2
@@ -127,6 +145,28 @@ lnum 3
 fromnum 3
 tonum 4
 select 0
+link
+lname NonStorage3_NonStorage2
+luid 6f1e79fa-f117-4d9b-be9b-4e74a9739a6c
+ldescription 
+lnum 4
+fromnum 5
+tonum 3
+maxCap
+units acre-ft/month
+01/01/1980 00:00:00	2999999999000
+measured
+units acre-ft/month
+01/01/1980 00:00:00	-999000
+lcoords
+0 265.0703
+1 196.0000
+select 0
+xlcf 1
+spyldc 0.5
+transc 3
+distc 1
+idstrc 3
 ially 1 # Explicit_Targets
 iplot 0
 iprd Monthly
@@ -137,7 +177,7 @@ rdim
 1 0
 2 20480
 3 2700
-title MuskRoutingRet
+title MuskRoutingRet - orig
 uselags 0
 maxit 100
 gw_cp 0.05
