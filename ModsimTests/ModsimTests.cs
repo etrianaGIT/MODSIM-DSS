@@ -181,6 +181,13 @@ namespace Csu.Modsim.ModsimTests
                 testFiles[i] = testFiles[i].Replace("OUTPUT", "");
                 testFiles[i] = testFiles[i].Replace(Path.GetExtension(testFiles[i]),".xy");
             }
+            // With back routing, MODSIM writes the output to <name>BROUTPUT instead of <name>OUTPUT
+            for (int i = 0; i < testOUTFiles.Length; i++)
+            {
+                string brOUTFile = Path.Combine(Path.GetDirectoryName(testOUTFiles[i]), Path.GetFileName(testOUTFiles[i]).Replace("OUTPUT.", "BROUTPUT."));
+                if (!File.Exists(testOUTFiles[i]) && File.Exists(brOUTFile))
+                    testOUTFiles[i] = brOUTFile;
+            }
             
             for (int i = 0; i < origMdbFiles.Length; i++)
             {
@@ -224,11 +231,13 @@ namespace Csu.Modsim.ModsimTests
                     // Compare
                     if (testDS != null && origDS != null)
                     {
+                        BiggestDiff_Value = 0.0;
+                        BiggestDiff_TableName = "";
+                        BiggestDiff_RowValue = 0;
                         List<string> diffs = DataSetDifferences(testDS, origDS);
                         if (diffs.Count != 0)
                         {
                             MessageOut("!!! File has differences: " + Path.GetFileName(testOUTFiles[i]) + "... Biggest difference is in table " + BiggestDiff_TableName + " in row " + BiggestDiff_RowValue.ToString() + ": " + BiggestDiff_Value.ToString());
-                            BiggestDiff_Value = 0.0;
                             string diffFile = Path.Combine(diffDir, Path.GetFileNameWithoutExtension(testOUTFiles[i]) + " - diff.csv");
                             MessageOut("Writing differences to file: " + Path.GetFileName(diffFile));
                             try
@@ -381,33 +390,33 @@ namespace Csu.Modsim.ModsimTests
                         //sorting the rows to match order
                         string sortingCols = GetSortingColumns(aTable);
                         DataRow[] aTableDR = aTable.Select("", sortingCols);
-                        DataRow[] bTableDR = aTable.Select("", sortingCols);
+                        DataRow[] bTableDR = bTable.Select("", sortingCols);
                         for (int i = 0; i < aTableDR.Length; i++)
                         {
                             for (int j = 0; j < aTable.Columns.Count; j++)
                             {
+                                // uid is a new GUID on every run
+                                if (skipCols.Contains(aTable.Columns[j].ColumnName))
+                                    continue;
                                 if (!aTableDR[i][j].Equals(bTableDR[i][j]))
                                 {
-                                    hasDiffs = true;
-                                    biggestDiffRow = i + 1;
                                     if (aTable.Columns[j].DataType.Equals(typeof(double)))
                                     {
                                         double aVal = Math.Abs(Convert.ToDouble(aTableDR[i][j]));
                                         double bVal = Math.Abs(Convert.ToDouble(bTableDR[i][j]));
-                                        if (!aVal.Equals(bVal))
+                                        // Values that differ only in sign are not differences
+                                        if (aVal.Equals(bVal))
+                                            continue;
+                                        double currDiff = Math.Abs(aVal - bVal) / ((aVal == 0.0 && bVal == 0.0) ? 1 : Math.Max(aVal, bVal));
+                                        if (biggestDiff < currDiff)
                                         {
-                                            double currDiff = Math.Abs(aVal - bVal) / ((aVal == 0.0 && bVal == 0.0) ? 1 : Math.Max(aVal, bVal));
-                                            if (biggestDiff < currDiff)
-                                            {
-                                                biggestDiff = currDiff;
-                                                biggestDiffRow = i + 1;
-                                            }
-                                        }
-                                        else
-                                        {
-                                            hasDiffs = false;
+                                            biggestDiff = currDiff;
+                                            biggestDiffRow = i + 1;
                                         }
                                     }
+                                    if (!hasDiffs && biggestDiff == 0.0)
+                                        biggestDiffRow = i + 1;
+                                    hasDiffs = true;
                                 }
                             }
                         }
@@ -430,13 +439,13 @@ namespace Csu.Modsim.ModsimTests
                             differences.Add(line);
 
                             // Data in rows
-                            for (int i = 0; i < aTable.Rows.Count; i++)
+                            for (int i = 0; i < aTableDR.Length; i++)
                             {
-                                differences.Add(string.Join(",", Array.ConvertAll(aTable.Rows[i].ItemArray, element => element.ToString())) + ",___," + string.Join(",", Array.ConvertAll(bTable.Rows[i].ItemArray, element => element.ToString())));
+                                differences.Add(string.Join(",", Array.ConvertAll(aTableDR[i].ItemArray, element => element.ToString())) + ",___," + string.Join(",", Array.ConvertAll(bTableDR[i].ItemArray, element => element.ToString())));
                             }
                         }
 
-                        if (biggestDiff > BiggestDiff_Value)
+                        if (hasDiffs && (BiggestDiff_TableName == "" || biggestDiff > BiggestDiff_Value))
                         {
                             BiggestDiff_Value = biggestDiff;
                             BiggestDiff_TableName = aTable.TableName;
@@ -459,6 +468,7 @@ namespace Csu.Modsim.ModsimTests
             return differences;
         }
 
+        private static List<string> skipCols = new List<string>(new string[] { "uid" });
         private static List<string> sortingCols = new List<string>(new string[] {"NNo","TSIndex","LNumber","Object","OutputName","NNumber","HydroUnitID","HydroTargetID"});
         private static string GetSortingColumns(DataTable tbl)
         {
